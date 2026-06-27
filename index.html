@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>授業研究会 録音・要約アプリ</title>
+<style>
+  :root {
+    --primary: #1a73e8;
+    --primary-light: #e8f0fe;
+    --danger: #d93025;
+    --success: #1e8e3e;
+    --bg: #f8f9fa;
+    --card: #ffffff;
+    --text: #202124;
+    --text-light: #5f6368;
+    --border: #dadce0;
+    --radius: 12px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Helvetica Neue', 'Hiragino Sans', 'Meiryo', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    background: var(--primary);
+    color: white;
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  header h1 { font-size: 20px; font-weight: 600; }
+  .header-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .header-controls label { font-size: 14px; }
+  .header-controls select {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: none;
+    font-size: 14px;
+  }
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+  .group-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .group-tab {
+    padding: 10px 20px;
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+  .group-tab:hover { border-color: var(--primary); }
+  .group-tab.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+  }
+  .group-tab .status-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-left: 6px;
+  }
+  .status-dot.recording { background: var(--danger); animation: pulse 1s infinite; }
+  .status-dot.has-content { background: var(--success); }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  .group-panel { display: none; }
+  .group-panel.active { display: block; }
+
+  .controls {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 20px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  button {
+    padding: 10px 24px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-record {
+    background: var(--danger);
+    color: white;
+  }
+  .btn-record:hover { background: #c5221f; }
+  .btn-record.recording {
+    animation: pulse-bg 1s infinite;
+  }
+  @keyframes pulse-bg { 0%,100% { background: var(--danger); } 50% { background: #f44336; } }
+  .btn-stop { background: #555; color: white; }
+  .btn-stop:hover { background: #333; }
+  .btn-summary { background: var(--primary); color: white; }
+  .btn-summary:hover { background: #1557b0; }
+  .btn-clear { background: var(--border); color: var(--text); }
+  .btn-clear:hover { background: #bdc1c6; }
+  .btn-export { background: var(--success); color: white; }
+  .btn-export:hover { background: #137333; }
+  .btn-disabled { opacity: 0.5; pointer-events: none; }
+  .recording-time {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--danger);
+    min-width: 60px;
+  }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 768px) {
+    .two-col { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 14px 18px;
+    background: var(--primary-light);
+    font-weight: 600;
+    font-size: 15px;
+    border-bottom: 1px solid var(--border);
+  }
+  .card-body {
+    padding: 18px;
+    min-height: 300px;
+    max-height: 500px;
+    overflow-y: auto;
+  }
+  .transcript {
+    font-size: 14px;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+  .transcript .interim {
+    color: var(--text-light);
+    font-style: italic;
+  }
+  .summary-content {
+    font-size: 14px;
+    line-height: 1.8;
+  }
+  .summary-content h3 {
+    font-size: 15px;
+    margin: 16px 0 8px;
+    color: var(--primary);
+  }
+  .summary-content h3:first-child { margin-top: 0; }
+  .summary-content ul {
+    padding-left: 20px;
+    margin: 4px 0;
+  }
+  .summary-content li { margin: 4px 0; }
+  .summary-content .keyword-tag {
+    display: inline-block;
+    background: var(--primary-light);
+    color: var(--primary);
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 13px;
+    margin: 3px 4px 3px 0;
+  }
+  .empty-state {
+    color: var(--text-light);
+    text-align: center;
+    padding: 40px 20px;
+    font-size: 14px;
+  }
+
+  .all-summary {
+    margin-top: 30px;
+  }
+  .all-summary .card-body {
+    max-height: none;
+  }
+
+  .notice {
+    background: #fff8e1;
+    border: 1px solid #ffcc02;
+    border-left: 4px solid #f9a825;
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-top: 24px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: #5d4037;
+  }
+  .unsupported {
+    text-align: center;
+    padding: 60px 20px;
+    font-size: 16px;
+    color: var(--danger);
+  }
+
+  /* 発表モード */
+  .present-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: #f0f4f8;
+    z-index: 9999;
+    overflow-y: auto;
+  }
+  .present-overlay.active { display: block; }
+  .present-header {
+    background: linear-gradient(135deg, #1a73e8, #0d47a1);
+    color: white;
+    padding: 24px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  }
+  .present-header h1 { font-size: 28px; }
+  .present-close {
+    background: rgba(255,255,255,0.2);
+    color: white;
+    border: none;
+    padding: 10px 24px;
+    border-radius: 8px;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .present-close:hover { background: rgba(255,255,255,0.3); }
+  .present-body {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 32px 24px;
+  }
+  .present-group {
+    background: white;
+    border-radius: 16px;
+    margin-bottom: 28px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    overflow: hidden;
+  }
+  .present-group-header {
+    padding: 18px 28px;
+    font-size: 22px;
+    font-weight: 700;
+    color: white;
+  }
+  .group-color-1 { background: #1a73e8; }
+  .group-color-2 { background: #e8710a; }
+  .group-color-3 { background: #1e8e3e; }
+  .group-color-4 { background: #9334e6; }
+  .group-color-5 { background: #d93025; }
+  .group-color-6 { background: #00897b; }
+  .group-color-7 { background: #c2185b; }
+  .group-color-8 { background: #5c6bc0; }
+  .group-color-9 { background: #ef6c00; }
+  .present-group-body {
+    padding: 24px 28px;
+  }
+  .present-keywords {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .present-keyword {
+    display: inline-block;
+    padding: 6px 18px;
+    border-radius: 24px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .pk-color-1 { background: #e8f0fe; color: #1a73e8; }
+  .pk-color-2 { background: #fef0e1; color: #e8710a; }
+  .pk-color-3 { background: #e6f4ea; color: #1e8e3e; }
+  .pk-color-4 { background: #f3e8fd; color: #9334e6; }
+  .pk-color-5 { background: #fce8e6; color: #d93025; }
+  .pk-color-6 { background: #e0f2f1; color: #00897b; }
+  .pk-color-7 { background: #fce4ec; color: #c2185b; }
+  .pk-color-8 { background: #e8eaf6; color: #5c6bc0; }
+  .pk-color-9 { background: #fff3e0; color: #ef6c00; }
+  .present-points {
+    list-style: none;
+    padding: 0;
+  }
+  .present-points li {
+    font-size: 20px;
+    line-height: 1.8;
+    padding: 10px 16px;
+    border-bottom: 1px solid #f0f0f0;
+    position: relative;
+    padding-left: 36px;
+  }
+  .present-points li:last-child { border-bottom: none; }
+  .present-points li::before {
+    content: '▶';
+    position: absolute;
+    left: 8px;
+    color: var(--primary);
+    font-size: 14px;
+    top: 14px;
+  }
+  .present-highlight {
+    background: linear-gradient(transparent 60%, #fff59d 60%);
+    font-weight: 700;
+  }
+  .present-stats {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 2px dashed #e0e0e0;
+    font-size: 15px;
+    color: var(--text-light);
+  }
+  .present-empty {
+    text-align: center;
+    padding: 60px;
+    font-size: 20px;
+    color: var(--text-light);
+  }
+  @media (max-width: 768px) {
+    .present-header h1 { font-size: 20px; }
+    .present-points li { font-size: 16px; }
+    .present-keyword { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="present-overlay" id="presentOverlay">
+  <div class="present-header">
+    <h1>授業研究会 まとめ</h1>
+    <button class="present-close" onclick="closePresent()">✕ 閉じる</button>
+  </div>
+  <div class="present-body" id="presentBody"></div>
+</div>
+
+<div id="unsupported" class="unsupported" style="display:none;">
+  <p>このブラウザは音声認識に対応していません。</p>
+  <p>Google Chrome または iPad/iPhone の Safari（iOS 14.5以降）をお使いください。</p>
+</div>
+
+<div id="app" style="display:none;">
+<header>
+  <h1>授業研究会 録音・要約</h1>
+  <div class="header-controls">
+    <label>グループ数：</label>
+    <select id="groupCount">
+      <option value="4">4グループ</option>
+      <option value="5">5グループ</option>
+      <option value="6">6グループ</option>
+      <option value="7">7グループ</option>
+      <option value="8">8グループ</option>
+      <option value="9">9グループ</option>
+    </select>
+  </div>
+</header>
+
+<div class="container">
+  <div class="group-tabs" id="groupTabs"></div>
+
+  <div id="groupPanels"></div>
+
+  <div class="all-summary" id="allSummarySection" style="display:none;">
+    <div class="card">
+      <div class="card-header">全グループ概要</div>
+      <div class="card-body">
+        <div class="summary-content" id="allSummaryContent"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notice">
+    <strong>ご注意：</strong>音声認識はブラウザの仕組み上、約1〜5分ごとに自動で接続が一瞬切れ、すぐに再開されます。切れる瞬間（約1秒間）の発言は記録されない場合があります。15〜30分程度の話し合いであれば実用上問題ありませんが、大事な発言が抜けていないか、録音後に文字起こしをご確認ください。<br><br>
+    <strong>iPad / iPhone をお使いの方：</strong>Safari（iOS 14.5以降）で動作します。初回録音時にマイクの許可を求められますので「許可」を押してください。Safariでは認識が短く区切られる場合がありますが、自動で再開されます。
+  </div>
+
+  <div style="margin-top: 20px; text-align: center;">
+    <button class="btn-summary" onclick="openPresent()" style="margin-right:12px;">発表モードで表示</button>
+    <button class="btn-export" onclick="exportAll()">全グループの記録をエクスポート</button>
+  </div>
+</div>
+</div>
+
+<script>
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const groups = {};
+let activeGroup = 1;
+
+if (!SpeechRecognition) {
+  document.getElementById('unsupported').style.display = 'block';
+} else {
+  document.getElementById('app').style.display = 'block';
+  init();
+}
+
+function init() {
+  const count = parseInt(document.getElementById('groupCount').value);
+  for (let i = 1; i <= 9; i++) {
+    if (!groups[i]) {
+      groups[i] = {
+        transcript: '',
+        interimText: '',
+        recognition: null,
+        isRecording: false,
+        timer: null,
+        seconds: 0,
+        summary: null
+      };
+    }
+  }
+  renderTabs(count);
+  renderPanels(count);
+  switchGroup(1);
+}
+
+document.getElementById('groupCount').addEventListener('change', () => {
+  const count = parseInt(document.getElementById('groupCount').value);
+  renderTabs(count);
+  renderPanels(count);
+  if (activeGroup > count) switchGroup(1);
+  else switchGroup(activeGroup);
+});
+
+function renderTabs(count) {
+  const container = document.getElementById('groupTabs');
+  container.innerHTML = '';
+  for (let i = 1; i <= count; i++) {
+    const tab = document.createElement('div');
+    tab.className = 'group-tab' + (i === activeGroup ? ' active' : '');
+    tab.id = `tab-${i}`;
+    tab.onclick = () => switchGroup(i);
+    const g = groups[i];
+    let dot = '';
+    if (g.isRecording) dot = '<span class="status-dot recording"></span>';
+    else if (g.transcript) dot = '<span class="status-dot has-content"></span>';
+    tab.innerHTML = `第${i}グループ${dot}`;
+    container.appendChild(tab);
+  }
+}
+
+function renderPanels(count) {
+  const container = document.getElementById('groupPanels');
+  container.innerHTML = '';
+  for (let i = 1; i <= count; i++) {
+    const panel = document.createElement('div');
+    panel.className = 'group-panel';
+    panel.id = `panel-${i}`;
+    panel.innerHTML = `
+      <div class="controls">
+        <button class="btn-record" id="recBtn-${i}" onclick="toggleRecording(${i})">
+          ● 録音開始
+        </button>
+        <span class="recording-time" id="time-${i}" style="display:none;">0:00</span>
+        <button class="btn-summary" onclick="generateSummary(${i})">要約生成</button>
+        <button class="btn-clear" onclick="clearGroup(${i})">クリア</button>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header">文字起こし</div>
+          <div class="card-body">
+            <div class="transcript" id="transcript-${i}">
+              <div class="empty-state">録音ボタンを押して話し合いを記録してください</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">要約・キーワード</div>
+          <div class="card-body">
+            <div class="summary-content" id="summary-${i}">
+              <div class="empty-state">文字起こし後「要約生成」を押してください</div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    container.appendChild(panel);
+  }
+}
+
+function switchGroup(n) {
+  activeGroup = n;
+  document.querySelectorAll('.group-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.group-panel').forEach(p => p.classList.remove('active'));
+  const tab = document.getElementById(`tab-${n}`);
+  const panel = document.getElementById(`panel-${n}`);
+  if (tab) tab.classList.add('active');
+  if (panel) panel.classList.add('active');
+  updateTranscriptDisplay(n);
+}
+
+function toggleRecording(n) {
+  const g = groups[n];
+  if (g.isRecording) {
+    stopRecording(n);
+  } else {
+    startRecording(n);
+  }
+}
+
+const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent) ||
+  /iPad|iPhone|iPod/.test(navigator.userAgent);
+
+function startRecording(n) {
+  const g = groups[n];
+
+  function createRecognition() {
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'ja-JP';
+    recognition.continuous = true;
+    recognition.interimResults = !isSafari;
+
+    recognition.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) {
+          g.transcript += t + '\n';
+        } else {
+          interim += t;
+        }
+      }
+      g.interimText = interim;
+      updateTranscriptDisplay(n);
+    };
+
+    recognition.onerror = (e) => {
+      if (e.error === 'no-speech' || e.error === 'aborted') return;
+      console.error('Recognition error:', e.error);
+    };
+
+    recognition.onend = () => {
+      if (g.isRecording) {
+        setTimeout(() => {
+          if (g.isRecording) {
+            try {
+              g.recognition = createRecognition();
+              g.recognition.start();
+            } catch(e) {}
+          }
+        }, isSafari ? 300 : 100);
+      }
+    };
+
+    return recognition;
+  }
+
+  const recognition = createRecognition();
+
+  recognition.start();
+  g.recognition = recognition;
+  g.isRecording = true;
+  g.seconds = 0;
+  g.timer = setInterval(() => {
+    g.seconds++;
+    const timeEl = document.getElementById(`time-${n}`);
+    if (timeEl) {
+      const m = Math.floor(g.seconds / 60);
+      const s = g.seconds % 60;
+      timeEl.textContent = `${m}:${s.toString().padStart(2, '0')}`;
+    }
+  }, 1000);
+
+  updateRecordButton(n);
+  updateTabs();
+}
+
+function stopRecording(n) {
+  const g = groups[n];
+  g.isRecording = false;
+  if (g.recognition) {
+    g.recognition.onend = null;
+    g.recognition.stop();
+    g.recognition = null;
+  }
+  if (g.timer) {
+    clearInterval(g.timer);
+    g.timer = null;
+  }
+  g.interimText = '';
+  updateRecordButton(n);
+  updateTranscriptDisplay(n);
+  updateTabs();
+}
+
+function updateRecordButton(n) {
+  const btn = document.getElementById(`recBtn-${n}`);
+  const time = document.getElementById(`time-${n}`);
+  const g = groups[n];
+  if (g.isRecording) {
+    btn.innerHTML = '■ 録音停止';
+    btn.className = 'btn-record recording';
+    time.style.display = 'inline';
+  } else {
+    btn.innerHTML = '● 録音開始';
+    btn.className = 'btn-record';
+    time.style.display = 'none';
+  }
+}
+
+function updateTranscriptDisplay(n) {
+  const el = document.getElementById(`transcript-${n}`);
+  if (!el) return;
+  const g = groups[n];
+  if (!g.transcript && !g.interimText) {
+    el.innerHTML = '<div class="empty-state">録音ボタンを押して話し合いを記録してください</div>';
+    return;
+  }
+  let html = escapeHtml(g.transcript);
+  if (g.interimText) {
+    html += `<span class="interim">${escapeHtml(g.interimText)}</span>`;
+  }
+  el.innerHTML = html;
+  el.scrollTop = el.scrollHeight;
+}
+
+function updateTabs() {
+  const count = parseInt(document.getElementById('groupCount').value);
+  renderTabs(count);
+}
+
+function generateSummary(n) {
+  const g = groups[n];
+  if (!g.transcript.trim()) {
+    alert('まだ文字起こしがありません。');
+    return;
+  }
+  const text = g.transcript;
+  const sentences = text.split(/[。\n]/).filter(s => s.trim().length > 3);
+  const keywords = extractKeywords(text);
+  const topics = groupSentencesByTopic(sentences);
+
+  let html = '<h3>キーワード</h3><div>';
+  keywords.forEach(k => {
+    html += `<span class="keyword-tag">${escapeHtml(k.word)}（${k.count}回）</span>`;
+  });
+  html += '</div>';
+
+  html += '<h3>主な発言内容</h3><ul>';
+  const keyPoints = extractKeyPoints(sentences);
+  keyPoints.forEach(p => {
+    html += `<li>${escapeHtml(p)}</li>`;
+  });
+  html += '</ul>';
+
+  html += `<h3>話し合いの統計</h3>`;
+  html += `<ul>`;
+  html += `<li>総文字数：${text.length}文字</li>`;
+  html += `<li>発言数：約${sentences.length}文</li>`;
+  const duration = g.seconds;
+  if (duration > 0) {
+    const m = Math.floor(duration / 60);
+    const s = duration % 60;
+    html += `<li>録音時間：${m}分${s}秒</li>`;
+  }
+  html += `</ul>`;
+
+  const el = document.getElementById(`summary-${n}`);
+  el.innerHTML = html;
+  g.summary = html;
+  updateAllSummary();
+}
+
+function extractKeywords(text) {
+  const stopWords = new Set([
+    'の', 'に', 'は', 'を', 'た', 'が', 'で', 'て', 'と', 'し', 'れ', 'さ',
+    'ある', 'いる', 'する', 'なる', 'こと', 'これ', 'それ', 'あれ', 'この',
+    'その', 'あの', 'ない', 'なし', 'ます', 'です', 'から', 'まで', 'より',
+    'ため', 'もの', 'ところ', 'ように', 'という', 'って', 'けど', 'だけ',
+    'でも', 'ちょっと', 'やっぱり', 'なん', 'ところ', 'あと', 'そう',
+    'ほう', 'よう', 'わけ', 'とき', 'ので', 'のに', 'だから', 'そして',
+    'しかし', 'また', 'ただ', 'つまり', 'やはり', 'ちゃんと', 'しっかり',
+    'えーと', 'えー', 'あの', 'その', 'まあ', 'うん', 'はい', 'ええ',
+    'なんか', 'みたい', 'やっぱ', 'ほんと', 'すごく', 'とても', 'かなり',
+    '思い', '思う', '考え', 'あり', 'でき', 'なっ', 'いう', 'いい',
+    'よい', 'わかる', 'わかり', '見え', '見る'
+  ]);
+
+  const chunks = [];
+  const patterns = [
+    /[一-龯㐀-䶿]{2,8}/g,
+    /[゠-ヿ]{3,}/g,
+  ];
+  for (const p of patterns) {
+    let m;
+    while ((m = p.exec(text)) !== null) {
+      if (!stopWords.has(m[0])) {
+        chunks.push(m[0]);
+      }
+    }
+  }
+
+  const freq = {};
+  chunks.forEach(c => { freq[c] = (freq[c] || 0) + 1; });
+  return Object.entries(freq)
+    .filter(([w, c]) => c >= 2 && w.length >= 2)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 15)
+    .map(([word, count]) => ({ word, count }));
+}
+
+function extractKeyPoints(sentences) {
+  const scored = sentences.map(s => {
+    let score = 0;
+    if (s.includes('大切') || s.includes('重要') || s.includes('大事')) score += 3;
+    if (s.includes('思い') || s.includes('考え') || s.includes('感じ')) score += 2;
+    if (s.includes('課題') || s.includes('問題') || s.includes('改善')) score += 2;
+    if (s.includes('良い') || s.includes('よかった') || s.includes('素晴らしい')) score += 2;
+    if (s.includes('工夫') || s.includes('方法') || s.includes('手立て')) score += 2;
+    if (s.includes('子ども') || s.includes('生徒') || s.includes('児童')) score += 1;
+    if (s.includes('授業') || s.includes('学習') || s.includes('活動')) score += 1;
+    score += Math.min(s.length / 20, 3);
+    return { text: s.trim(), score };
+  });
+  return scored
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 8)
+    .map(s => s.text);
+}
+
+function groupSentencesByTopic(sentences) {
+  return sentences;
+}
+
+function updateAllSummary() {
+  const count = parseInt(document.getElementById('groupCount').value);
+  let hasSummary = false;
+  let html = '';
+  for (let i = 1; i <= count; i++) {
+    if (groups[i].summary) {
+      hasSummary = true;
+      html += `<h3 style="color:var(--text);font-size:16px;margin-top:20px;padding-bottom:6px;border-bottom:2px solid var(--primary);">第${i}グループ</h3>`;
+      html += groups[i].summary;
+    }
+  }
+  const section = document.getElementById('allSummarySection');
+  if (hasSummary) {
+    section.style.display = 'block';
+    document.getElementById('allSummaryContent').innerHTML = html;
+  } else {
+    section.style.display = 'none';
+  }
+}
+
+function clearGroup(n) {
+  if (!confirm(`第${n}グループの記録をクリアしますか？`)) return;
+  stopRecording(n);
+  groups[n].transcript = '';
+  groups[n].interimText = '';
+  groups[n].summary = null;
+  groups[n].seconds = 0;
+  updateTranscriptDisplay(n);
+  document.getElementById(`summary-${n}`).innerHTML =
+    '<div class="empty-state">文字起こし後「要約生成」を押してください</div>';
+  updateTabs();
+  updateAllSummary();
+}
+
+function exportAll() {
+  const count = parseInt(document.getElementById('groupCount').value);
+  let text = '授業研究会 記録\n';
+  text += '日時：' + new Date().toLocaleString('ja-JP') + '\n';
+  text += '='.repeat(50) + '\n\n';
+  for (let i = 1; i <= count; i++) {
+    const g = groups[i];
+    text += `【第${i}グループ】\n`;
+    text += '-'.repeat(30) + '\n';
+    if (g.transcript.trim()) {
+      text += '■ 文字起こし\n' + g.transcript + '\n';
+    } else {
+      text += '（記録なし）\n';
+    }
+    text += '\n';
+  }
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `授業研究会_${new Date().toISOString().slice(0,10)}.txt`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function openPresent() {
+  const count = parseInt(document.getElementById('groupCount').value);
+  const body = document.getElementById('presentBody');
+  let html = '';
+  let hasAny = false;
+
+  const highlightWords = ['大切', '重要', '大事', '課題', '問題', '改善', '工夫', '成果', '効果', '目標'];
+
+  for (let i = 1; i <= count; i++) {
+    const g = groups[i];
+    if (!g.transcript.trim()) continue;
+    hasAny = true;
+
+    const text = g.transcript;
+    const sentences = text.split(/[。\n]/).filter(s => s.trim().length > 3);
+    const keywords = extractKeywords(text);
+    const keyPoints = extractKeyPoints(sentences);
+
+    html += `<div class="present-group">`;
+    html += `<div class="present-group-header group-color-${i}">第${i}グループ</div>`;
+    html += `<div class="present-group-body">`;
+
+    if (keywords.length > 0) {
+      html += `<div class="present-keywords">`;
+      keywords.slice(0, 8).forEach(k => {
+        html += `<span class="present-keyword pk-color-${i}">${escapeHtml(k.word)}（${k.count}）</span>`;
+      });
+      html += `</div>`;
+    }
+
+    if (keyPoints.length > 0) {
+      html += `<ul class="present-points">`;
+      keyPoints.forEach(p => {
+        let escaped = escapeHtml(p);
+        highlightWords.forEach(w => {
+          escaped = escaped.replace(new RegExp(w, 'g'), `<span class="present-highlight">${w}</span>`);
+        });
+        html += `<li>${escaped}</li>`;
+      });
+      html += `</ul>`;
+    }
+
+    const m = Math.floor(g.seconds / 60);
+    const s = g.seconds % 60;
+    html += `<div class="present-stats">`;
+    html += `${text.length}文字 ／ 約${sentences.length}文`;
+    if (g.seconds > 0) html += ` ／ ${m}分${s}秒`;
+    html += `</div>`;
+
+    html += `</div></div>`;
+  }
+
+  if (!hasAny) {
+    html = '<div class="present-empty">まだ記録がありません。<br>各グループで録音を行ってください。</div>';
+  }
+
+  body.innerHTML = html;
+  document.getElementById('presentOverlay').classList.add('active');
+}
+
+function closePresent() {
+  document.getElementById('presentOverlay').classList.remove('active');
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+</script>
+</body>
+</html>
